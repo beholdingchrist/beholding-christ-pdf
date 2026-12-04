@@ -72,10 +72,13 @@ impl Profile {
             "name" | "footer" | "tagline" | "website" => self.0.get(token).and_then(Value::as_str).map(str::to_owned),
             "heading_font" => self.str_at("fonts", "heading").map(str::to_owned),
             "body_font" => self.str_at("fonts", "body").map(str::to_owned),
-            "logo" => self.0.get("logo_svg").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(logo_inner),
-            // The version for dark backgrounds, or the regular logo when there is none.
-            "logo_dark" => {
-                self.0.get("logo_dark_svg").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(logo_inner).or_else(|| self.token("logo"))
+            // Logos, each falling back to its nearest sibling: the dark versions to the light ones,
+            // the wide versions to the square ones.
+            "logo" => self.logo("logo_svg", LOGO_BOX),
+            "logo_dark" => self.logo("logo_dark_svg", LOGO_BOX).or_else(|| self.token("logo")),
+            "logo_wide" => self.logo("logo_wide_svg", WIDE_BOX).or_else(|| self.logo("logo_svg", WIDE_BOX)),
+            "logo_wide_dark" => {
+                self.logo("logo_wide_dark_svg", WIDE_BOX).or_else(|| self.logo("logo_dark_svg", WIDE_BOX)).or_else(|| self.token("logo_wide"))
             }
             t => match t.strip_prefix("palette.") {
                 Some(name) => self.str_at("palette", name).map(str::to_owned),
@@ -84,32 +87,69 @@ impl Profile {
         }
     }
 
+    fn logo(&self, key: &str, (w, h): (u32, u32)) -> Option<String> {
+        self.0.get(key).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(|svg| fit_logo(svg, w, h))
+    }
+
     /// A summary for listings: id, name, colours, fonts and whether a logo is set.
     #[must_use]
     pub fn summary(&self) -> Value {
+        let logos: Vec<&str> = ["logo_svg", "logo_dark_svg", "logo_wide_svg", "logo_wide_dark_svg"]
+            .iter()
+            .filter(|k| self.0.get(**k).and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()))
+            .map(|k| k.trim_end_matches("_svg"))
+            .collect();
         json!({
             "id": self.id(),
             "name": self.0.get("name"),
             "colors": self.0.get("colors"),
             "fonts": self.0.get("fonts"),
             "has_logo": self.0.get("logo_svg").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()),
-            "has_dark_logo": self.0.get("logo_dark_svg").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()),
+            "logos": logos,
         })
     }
 }
 
-/// The markup inside a logo's outer `<svg>` element, ready to sit inside a `<g>` (the logo is
-/// drawn on a 256×256 canvas). Markup without an outer `<svg>` is returned as it is.
-fn logo_inner(svg: &str) -> String {
-    let Some(open) = svg.find("<svg") else { return svg.to_owned() };
-    let Some(body_start) = svg[open..].find('>').map(|i| open + i + 1) else { return svg.to_owned() };
+/// The canvas `{{brand.logo}}` and `{{brand.logo_dark}}` draw on.
+pub const LOGO_BOX: (u32, u32) = (256, 256);
+/// The canvas the wide (horizontal) logos draw on.
+pub const WIDE_BOX: (u32, u32) = (1024, 256);
+
+fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let at = tag.find(&format!(" {name}=\""))? + name.len() + 3;
+    let len = tag[at..].find('"')?;
+    Some(&tag[at..at + len])
+}
+
+/// A logo as a nested `<svg>` that fills a `w`×`h` canvas at the origin, centred and scaled to
+/// fit without distortion. Markup without an outer `<svg>` is wrapped as it is.
+fn fit_logo(svg: &str, w: u32, h: u32) -> String {
+    let wrap = |view_box: &str, body: &str| {
+        format!(
+            r#"<svg x="0" y="0" width="{w}" height="{h}" viewBox="{view_box}" preserveAspectRatio="xMidYMid meet" overflow="visible">{body}</svg>"#
+        )
+    };
+    let Some(open) = svg.find("<svg") else { return wrap(&format!("0 0 {w} {h}"), svg) };
+    let Some(body_start) = svg[open..].find('>').map(|i| open + i + 1) else { return wrap(&format!("0 0 {w} {h}"), svg) };
+    let tag = &svg[open..body_start];
     let body_end = svg.rfind("</svg>").filter(|&e| e >= body_start).unwrap_or(svg.len());
-    svg[body_start..body_end].to_owned()
+    let view_box = attr(tag, "viewBox").map(str::to_owned).or_else(|| {
+        let num = |n: &str| attr(tag, n).and_then(|v| v.trim_end_matches("px").parse::<f64>().ok());
+        Some(format!("0 0 {} {}", num("width")?, num("height")?))
+    });
+    wrap(view_box.as_deref().unwrap_or(&format!("0 0 {w} {h}")), &svg[body_start..body_end])
 }
 
 /// The Beholding Christ emblem on a 256×256 canvas, traced from the master mark: a split circle
 /// (navy left, light teal right) in a teal ring, with five rays fanning off the light side.
 const BC_EMBLEM: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g transform="scale(0.117431) translate(-561 -330)"><path d="M1420 620 A800 800 0 0 0 1420 2220 Z" fill="#002e53"/><path d="M1420 620 A800 800 0 0 1 1420 2220 Z" fill="#3ab5b0" fill-opacity="0.13"/><line x1="620" y1="1420" x2="1420" y2="1420" stroke="#3ab5b0" stroke-width="18" stroke-opacity="0.3"/><line x1="1420" y1="1420" x2="2276.5" y2="468.8" stroke="#3ab5b0" stroke-width="22" stroke-linecap="round" stroke-opacity="0.3"/><line x1="1420" y1="1420" x2="2276.5" y2="2371.2" stroke="#3ab5b0" stroke-width="22" stroke-linecap="round" stroke-opacity="0.3"/><line x1="1420" y1="1420" x2="2589.3" y2="899.4" stroke="#3ab5b0" stroke-width="30" stroke-linecap="round" stroke-opacity="0.45"/><line x1="1420" y1="1420" x2="2589.3" y2="1940.6" stroke="#3ab5b0" stroke-width="30" stroke-linecap="round" stroke-opacity="0.45"/><line x1="1420" y1="1420" x2="2700.0" y2="1420.0" stroke="#3ab5b0" stroke-width="38" stroke-linecap="round" stroke-opacity="0.78"/><line x1="1420" y1="620" x2="1420" y2="2220" stroke="#3ab5b0" stroke-width="28" stroke-opacity="0.8"/><circle cx="1420" cy="1420" r="800" fill="none" stroke="#3ab5b0" stroke-width="42"/><circle cx="1420" cy="1420" r="56" fill="#3ab5b0" fill-opacity="0.95"/></g></svg>"##;
+
+/// The TCGF logos (stacked and horizontal, for light and dark backgrounds), traced from the
+/// church's master artwork.
+const TCGF_LOGO: &str = include_str!("../logos/tcgf-stacked.svg");
+const TCGF_LOGO_DARK: &str = include_str!("../logos/tcgf-stacked-dark.svg");
+const TCGF_LOGO_WIDE: &str = include_str!("../logos/tcgf-wide.svg");
+const TCGF_LOGO_WIDE_DARK: &str = include_str!("../logos/tcgf-wide-dark.svg");
 
 /// The profiles that ship with the app.
 #[must_use]
@@ -133,7 +173,10 @@ pub fn builtin() -> Vec<Profile> {
         "fonts": {"heading": "Figtree, Segoe UI, Arial, sans-serif", "body": "Figtree, Segoe UI, Arial, sans-serif"},
         "footer": "Twin Cities Grace Fellowship",
         "website": "twincitiesgracefellowship.com",
-        "logo_svg": "",
+        "logo_svg": TCGF_LOGO,
+        "logo_dark_svg": TCGF_LOGO_DARK,
+        "logo_wide_svg": TCGF_LOGO_WIDE,
+        "logo_wide_dark_svg": TCGF_LOGO_WIDE_DARK,
     });
     [bc, tcgf].into_iter().filter_map(|v| v.as_object().cloned()).map(Profile).collect()
 }
@@ -233,7 +276,10 @@ impl Store {
                         *entry = Value::Object(add.clone());
                     }
                 }
-                ("name" | "footer" | "website" | "tagline" | "logo_svg" | "logo_dark_svg", Value::String(_) | Value::Null) => {
+                (
+                    "name" | "footer" | "website" | "tagline" | "logo_svg" | "logo_dark_svg" | "logo_wide_svg" | "logo_wide_dark_svg",
+                    Value::String(_) | Value::Null,
+                ) => {
                     map.insert(key.clone(), value.clone());
                 }
                 _ => return Err(BrandError::Invalid(format!("{key} can't be set to {value}"))),
@@ -286,7 +332,7 @@ pub fn apply_tokens(svg: &str, profile: &Profile) -> (String, Vec<String>) {
         };
         let token = after[..end].trim();
         match profile.token(token) {
-            Some(value) if token == "logo" || token == "logo_dark" => out.push_str(&value),
+            Some(value) if token.starts_with("logo") => out.push_str(&value),
             Some(value) => out.push_str(&xml_escape(&value)),
             None => {
                 if !missing.iter().any(|m| m == token) {
@@ -380,7 +426,10 @@ mod tests {
         let bc = Store::default().get("beholding-christ").unwrap();
         let (svg, missing) = apply_tokens(r#"<rect fill="{{brand.primary}}"/><g>{{brand.logo}}</g>{{brand.nope}}"#, &bc);
         assert!(svg.contains("#002e53") && svg.contains("<circle"));
-        assert!(!svg.contains("<svg"), "the logo goes in without its outer svg element");
+        assert!(svg.contains(r#"width="256" height="256""#), "the logo fills the 256×256 logo canvas");
+        let tcgf = Store::default().get("tcgf").unwrap();
+        let (wide, wide_missing) = apply_tokens("{{brand.logo_wide}}", &tcgf);
+        assert!(wide_missing.is_empty() && wide.contains(r#"width="1024" height="256""#) && wide.contains("viewBox=\"0 0 3666 963\""));
         assert_eq!(missing, ["nope"]);
         let (dark, _) = apply_tokens("<g>{{brand.logo_dark}}</g>", &bc);
         assert!(dark.contains("<circle") && !dark.contains("&lt;"), "the dark logo goes in as markup, not text");
