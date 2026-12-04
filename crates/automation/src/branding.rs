@@ -24,11 +24,13 @@ fn brand_err(e: BrandError) -> ToolError {
 fn token_help() -> Value {
     let mut tokens: Vec<String> = COLOR_SLOTS.iter().map(|s| format!("{{{{brand.{s}}}}}")).collect();
     tokens.extend(
-        ["heading_font", "body_font", "name", "footer", "website", "tagline", "palette.<name>", "logo"].iter().map(|s| format!("{{{{brand.{s}}}}}")),
+        ["heading_font", "body_font", "name", "footer", "website", "tagline", "palette.<name>", "logo", "logo_dark"]
+            .iter()
+            .map(|s| format!("{{{{brand.{s}}}}}")),
     );
     json!({
         "tokens": tokens,
-        "logo": "{{brand.logo}} is the logo's drawing on a 256×256 canvas: place it with <g transform=\"translate(x y) scale(s)\">{{brand.logo}}</g>.",
+        "logo": "{{brand.logo}} is the logo's drawing on a 256×256 canvas: place it with <g transform=\"translate(x y) scale(s)\">{{brand.logo}}</g>. Use {{brand.logo_dark}} on dark or primary-colour backgrounds.",
     })
 }
 
@@ -56,7 +58,7 @@ impl Automation {
         let id = a.str("id")?;
         let based_on = a.opt_str("based_on")?;
         let mut changes = serde_json::Map::new();
-        for key in ["name", "colors", "palette", "fonts", "footer", "website", "tagline", "logo_svg"] {
+        for key in ["name", "colors", "palette", "fonts", "footer", "website", "tagline", "logo_svg", "logo_dark_svg"] {
             if let Some(v) = a.get(key) {
                 changes.insert(key.into(), v.clone());
             }

@@ -198,6 +198,7 @@ pub fn tools() -> Vec<ToolDef> {
                 "fonts": {"type": "object", "properties": {"heading": {"type": "string"}, "body": {"type": "string"}}, "additionalProperties": false, "description": "Font family lists as in CSS, e.g. \"Georgia, serif\"."},
                 "footer": {"type": "string", "maxLength": 500}, "website": {"type": "string", "maxLength": 500}, "tagline": {"type": "string", "maxLength": 500},
                 "logo_svg": {"type": "string", "description": "The logo as SVG markup."},
+                "logo_dark_svg": {"type": "string", "description": "The logo's version for dark backgrounds, as SVG markup."},
                 "logo_path": {"type": "string", "description": "An SVG file to use as the logo."}
             }), &["id"])),
         t("brand_delete", "Delete a brand profile", "Delete a saved brand profile. For a built-in id this removes the user's edits and restores the original.")

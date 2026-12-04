@@ -72,7 +72,11 @@ impl Profile {
             "name" | "footer" | "tagline" | "website" => self.0.get(token).and_then(Value::as_str).map(str::to_owned),
             "heading_font" => self.str_at("fonts", "heading").map(str::to_owned),
             "body_font" => self.str_at("fonts", "body").map(str::to_owned),
-            "logo" => self.0.get("logo_svg").and_then(Value::as_str).map(logo_inner),
+            "logo" => self.0.get("logo_svg").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(logo_inner),
+            // The version for dark backgrounds, or the regular logo when there is none.
+            "logo_dark" => {
+                self.0.get("logo_dark_svg").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(logo_inner).or_else(|| self.token("logo"))
+            }
             t => match t.strip_prefix("palette.") {
                 Some(name) => self.str_at("palette", name).map(str::to_owned),
                 None => self.str_at("colors", t).map(str::to_owned),
@@ -89,6 +93,7 @@ impl Profile {
             "colors": self.0.get("colors"),
             "fonts": self.0.get("fonts"),
             "has_logo": self.0.get("logo_svg").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()),
+            "has_dark_logo": self.0.get("logo_dark_svg").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()),
         })
     }
 }
@@ -102,9 +107,9 @@ fn logo_inner(svg: &str) -> String {
     svg[body_start..body_end].to_owned()
 }
 
-/// The Beholding Christ emblem on a 256×256 canvas: a split circle (navy left, light teal
-/// right) in a teal ring, with five rays fanning off the light side.
-const BC_EMBLEM: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path d="M96 64 A64 64 0 0 0 96 192 Z" fill="#002e53"/><path d="M96 64 A64 64 0 0 1 96 192 Z" fill="#3ab5b0" fill-opacity="0.13"/><circle cx="96" cy="128" r="64" fill="none" stroke="#3ab5b0" stroke-width="3.33"/><g stroke="#3ab5b0" stroke-width="3.33" stroke-linecap="round"><line x1="169.6" y1="128" x2="197.1" y2="128"/><line x1="159.7" y1="91.2" x2="183.6" y2="77.4"/><line x1="159.7" y1="164.8" x2="183.6" y2="178.6"/><line x1="132.8" y1="64.3" x2="146.6" y2="40.4"/><line x1="132.8" y1="191.7" x2="146.6" y2="215.6"/></g></svg>"##;
+/// The Beholding Christ emblem on a 256×256 canvas, traced from the master mark: a split circle
+/// (navy left, light teal right) in a teal ring, with five rays fanning off the light side.
+const BC_EMBLEM: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g transform="scale(0.117431) translate(-561 -330)"><path d="M1420 620 A800 800 0 0 0 1420 2220 Z" fill="#002e53"/><path d="M1420 620 A800 800 0 0 1 1420 2220 Z" fill="#3ab5b0" fill-opacity="0.13"/><line x1="620" y1="1420" x2="1420" y2="1420" stroke="#3ab5b0" stroke-width="18" stroke-opacity="0.3"/><line x1="1420" y1="1420" x2="2276.5" y2="468.8" stroke="#3ab5b0" stroke-width="22" stroke-linecap="round" stroke-opacity="0.3"/><line x1="1420" y1="1420" x2="2276.5" y2="2371.2" stroke="#3ab5b0" stroke-width="22" stroke-linecap="round" stroke-opacity="0.3"/><line x1="1420" y1="1420" x2="2589.3" y2="899.4" stroke="#3ab5b0" stroke-width="30" stroke-linecap="round" stroke-opacity="0.45"/><line x1="1420" y1="1420" x2="2589.3" y2="1940.6" stroke="#3ab5b0" stroke-width="30" stroke-linecap="round" stroke-opacity="0.45"/><line x1="1420" y1="1420" x2="2700.0" y2="1420.0" stroke="#3ab5b0" stroke-width="38" stroke-linecap="round" stroke-opacity="0.78"/><line x1="1420" y1="620" x2="1420" y2="2220" stroke="#3ab5b0" stroke-width="28" stroke-opacity="0.8"/><circle cx="1420" cy="1420" r="800" fill="none" stroke="#3ab5b0" stroke-width="42"/><circle cx="1420" cy="1420" r="56" fill="#3ab5b0" fill-opacity="0.95"/></g></svg>"##;
 
 /// The profiles that ship with the app.
 #[must_use]
@@ -118,6 +123,7 @@ pub fn builtin() -> Vec<Profile> {
         "footer": "Beholding Christ",
         "website": "beholdingchrist.substack.com",
         "logo_svg": BC_EMBLEM,
+        "logo_dark_svg": BC_EMBLEM.replace(r##"fill="#3ab5b0" fill-opacity="0.13""##, r##"fill="#3ab5b0" fill-opacity="0.18""##).replace(r##"fill="#002e53"/>"##, r##"fill="#002e53" fill-opacity="0.25"/>"##),
     });
     let tcgf = json!({
         "id": "tcgf",
@@ -227,7 +233,7 @@ impl Store {
                         *entry = Value::Object(add.clone());
                     }
                 }
-                ("name" | "footer" | "website" | "tagline" | "logo_svg", Value::String(_) | Value::Null) => {
+                ("name" | "footer" | "website" | "tagline" | "logo_svg" | "logo_dark_svg", Value::String(_) | Value::Null) => {
                     map.insert(key.clone(), value.clone());
                 }
                 _ => return Err(BrandError::Invalid(format!("{key} can't be set to {value}"))),
@@ -280,7 +286,7 @@ pub fn apply_tokens(svg: &str, profile: &Profile) -> (String, Vec<String>) {
         };
         let token = after[..end].trim();
         match profile.token(token) {
-            Some(value) if token == "logo" => out.push_str(&value),
+            Some(value) if token == "logo" || token == "logo_dark" => out.push_str(&value),
             Some(value) => out.push_str(&xml_escape(&value)),
             None => {
                 if !missing.iter().any(|m| m == token) {
@@ -376,6 +382,8 @@ mod tests {
         assert!(svg.contains("#002e53") && svg.contains("<circle"));
         assert!(!svg.contains("<svg"), "the logo goes in without its outer svg element");
         assert_eq!(missing, ["nope"]);
+        let (dark, _) = apply_tokens("<g>{{brand.logo_dark}}</g>", &bc);
+        assert!(dark.contains("<circle") && !dark.contains("&lt;"), "the dark logo goes in as markup, not text");
     }
 
     #[test]
