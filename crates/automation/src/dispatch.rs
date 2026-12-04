@@ -64,6 +64,7 @@ impl Automation {
             "doc_bates_multi" => self.doc_bates_multi(&a)?,
             "doc_open" => self.doc_open(&a)?,
             "doc_batch" => self.doc_batch(&a)?,
+            "app_show" => self.app_show(&a)?,
             "brand_list" => self.brand_list()?,
             "brand_get" => self.brand_get(&a)?,
             "brand_save" => self.brand_save(&a)?,

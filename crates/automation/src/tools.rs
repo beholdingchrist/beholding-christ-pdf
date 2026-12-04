@@ -214,6 +214,9 @@ pub fn tools() -> Vec<ToolDef> {
                 "doc": doc(), "at": {"type": "integer", "minimum": 1, "description": "With doc: the page number the first designed page becomes."},
                 "out": save_out.clone(), "open": open.clone()
             }), &["pages"])),
+        t("app_show", "Show a file in the app window", "Open a PDF in the user's Beholding Christ PDF Studio window, so they see what you are working on. If the app is running, the file opens as a tab there (or its tab comes to the front); otherwise the app starts with it. The window reloads a file by itself when it changes on disk, so after doc_save to the same path the user sees the edit. Only within the read root.")
+            .ro()
+            .with(schema(json!({"path": {"type": "string", "description": "The PDF to show."}}), &["path"])),
         t("doc_list", "List open documents", "List the open documents with their ids, page counts and unsaved state.").ro().with(schema(json!({}), &[])),
         t("doc_info", "Inspect a document", "Metadata, page sizes and labels, bookmarks, annotations, form fields, links, layers and the Layers panel's tree (layer_order), page transitions and display times, the destination it opens at, attachments (a size counted from the bytes when the file is stored uncompressed, and a declared_size when the size the file declares is not that; and, for a PDF portfolio, the one it presents first), fonts, security, repair notes and the objects that could not be read.")
             .ro()

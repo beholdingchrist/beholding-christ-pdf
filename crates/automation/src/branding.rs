@@ -158,3 +158,39 @@ impl Automation {
         Ok(result)
     }
 }
+
+/// The desktop app beside this program (`pdfcraft.exe` next to `pdfcraft-cli.exe`), or the one
+/// `BCPDF_APP_EXE` names.
+fn desktop_app() -> Option<std::path::PathBuf> {
+    if let Some(exe) = std::env::var_os("BCPDF_APP_EXE").filter(|v| !v.is_empty()) {
+        return Some(exe.into());
+    }
+    let name = if cfg!(windows) { "pdfcraft.exe" } else { "pdfcraft" };
+    let here = std::env::current_exe().ok()?;
+    Some(here.parent()?.join(name)).filter(|p| p.is_file())
+}
+
+impl Automation {
+    /// `app_show`: open a file in the user's Beholding Christ PDF Studio window. A running app
+    /// takes the file as a new tab (or focuses its tab); otherwise the app starts with it.
+    pub(crate) fn app_show(&mut self, a: &Args) -> Result<Value> {
+        let path = self.resolve(a.str("path")?, false)?;
+        if !path.is_file() {
+            return Err(ToolError::InvalidArgs(format!("no file at {}", path.display())));
+        }
+        let app = desktop_app().ok_or_else(|| failed("the desktop app was not found next to pdfcraft-cli; set BCPDF_APP_EXE to its path"))?;
+        std::process::Command::new(&app)
+            // An absolute path never starts with '-', and a launch that only names files is the
+            // one the running app takes over (single_instance.rs).
+            .arg(&path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| failed(format!("couldn't start {}: {e}", app.display())))?;
+        Ok(json!({
+            "shown": path.to_string_lossy(),
+            "note": "The app opens the file in a tab, or focuses its tab if it is already open. Changes saved to this file later reload in the window by themselves.",
+        }))
+    }
+}

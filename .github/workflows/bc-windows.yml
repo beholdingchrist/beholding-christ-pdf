@@ -1,0 +1,78 @@
+# Beholding Christ PDF Studio: build the Windows installer (.msi) and a portable .zip.
+# Runs on every push to main or a bc/ branch, and on demand (Actions ▸ Build Windows ▸ Run workflow).
+# The files appear under the run's "Artifacts". They are not code-signed, so Windows SmartScreen
+# asks once before the first run ("More info" ▸ "Run anyway").
+name: Build Windows
+
+on:
+  push:
+    branches: [main, "bc/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bc-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    env:
+      TARGET: x86_64-pc-windows-msvc
+      PDFCRAFT_BUILD_CHANNEL: stable
+      PDFCRAFT_REQUIRE_WINRES: "1"
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bc-windows
+
+      - name: Build the app and its command-line tool
+        run: cargo build --release --locked -p pdfcraft -p pdfcraft-cli --target $env:TARGET
+
+      - name: Stage files and OCR models
+        shell: pwsh
+        run: |
+          $Stage = "$env:GITHUB_WORKSPACE\stage"
+          New-Item -ItemType Directory -Force -Path "$Stage\models", "$Stage\font-licences" | Out-Null
+          Copy-Item "target\$env:TARGET\release\pdfcraft.exe", "target\$env:TARGET\release\pdfcraft-cli.exe" $Stage
+          Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE, assets\app-icon\LICENSE-document.txt $Stage
+          cargo xtask models "$Stage\models"
+          if ($LASTEXITCODE -ne 0) { throw "cargo xtask models failed" }
+          Remove-Item -Force "$Stage\models\*.part" -ErrorAction SilentlyContinue
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $Version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $MsiVersion = ($Version -split '-')[0]
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $Stage = "$env:GITHUB_WORKSPACE\stage"
+          wix build packaging\windows\pdfcraft.wxs packaging\windows\installer-ui.wxs -arch x64 `
+            -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "ModelsDir=$Stage\models" `
+            -d "IconPath=$env:GITHUB_WORKSPACE\assets\app-icon\pdfcraft.ico" `
+            -d "DocsDir=$Stage\font-licences" -d "HasCraftFontLicences=0" `
+            -o "dist\Beholding Christ PDF Studio $Version Setup.msi"
+          if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
+          $Portable = "$env:GITHUB_WORKSPACE\portable\Beholding Christ PDF Studio"
+          New-Item -ItemType Directory -Force -Path $Portable | Out-Null
+          Copy-Item "$Stage\*.exe", "$Stage\NOTICE", "$Stage\LICENSE-MIT", "$Stage\LICENSE-APACHE" $Portable
+          Copy-Item -Recurse "$Stage\models" "$Portable\models"
+          Copy-Item packaging\windows\portable.txt $Portable
+          Compress-Archive -Path $Portable -DestinationPath "dist\Beholding Christ PDF Studio $Version Portable.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beholding-Christ-PDF-Studio-Windows
+          path: dist/*
+          if-no-files-found: error
