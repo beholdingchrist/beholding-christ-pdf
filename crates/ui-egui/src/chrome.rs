@@ -100,14 +100,6 @@ fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let embedded = app.embedded;
     let out = TitleBar::new()
         .trailing(|ui, _| {
-            // One click to the community, from anywhere in the app (hidden in embedded mode, #2490).
-            if !embedded {
-                Button::command("help.discord")
-                    .label("Discord")
-                    .icon(IconId::new("messages-square"))
-                    .tooltip(tl!("Join the ArtCraft Discord"))
-                    .show(ui);
-            }
             IconButton::command(IconId::new("circle-help"), "help.shortcuts").show(ui);
             let theme_button = IconButton::command(IconId::new(theme_icon), ThemeChoice::NextMode.command()).label(theme_label.clone()).show(ui);
             let opener = theme_button.response().clone();
