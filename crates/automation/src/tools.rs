@@ -186,6 +186,31 @@ pub fn tools() -> Vec<ToolDef> {
         t("doc_open", "Open a PDF", "Open a PDF file and return its document id, page count and whether it can be edited. A path that ends in open parameters, as help systems pass them (`manual.pdf#page=12`, `#nameddest=Intro` or `#Intro`), opens the file and reports its destination as link_open does; a path that names a file opens as it is. `warnings` lists the errors of the form's scripts on open, including the messages that they were stopped or turned off.")
             .cmd("file.open")
             .with(schema(json!({ "path": { "type": "string" }, "password": { "type": "string", "description": "User or owner password for encrypted files." } }), &["path"])),
+        t("brand_list", "List brand profiles", "List the brand profiles (Beholding Christ and TCGF are built in; the user's own and edited copies are saved alongside) with their colours, fonts and whether each has a logo, plus the {{brand.*}} placeholders report_insert fills in from a profile.").ro().with(schema(json!({}), &[])),
+        t("brand_get", "Show a brand profile", "Everything in one brand profile: colours (primary, secondary, accent, neutral, light, text, background), named palette colours, heading and body fonts, footer, website, tagline and the logo's SVG, plus the placeholders a design can use.").ro().with(schema(json!({"id": {"type": "string", "description": "A profile id from brand_list."}}), &["id"])),
+        t("brand_save", "Save a brand profile", "Create or update a brand profile. Give only what changes: colours, palette and fonts merge key by key into based_on (a variant for one product, e.g. a study guide with its own accent) or into the existing profile with this id. Colours are #RRGGBB. The logo is an SVG, given inline (logo_svg) or as a file (logo_path); it is drawn on a 256×256 canvas. Saving under a built-in id edits that profile; brand_delete restores it.")
+            .with(schema(json!({
+                "id": {"type": "string", "pattern": "^[a-z0-9-]{1,64}$", "description": "Lowercase letters, digits and hyphens, e.g. romans-study-guide."},
+                "based_on": {"type": "string", "description": "Start from this profile (default: the existing one with this id, or empty)."},
+                "name": {"type": "string", "maxLength": 200},
+                "colors": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Any of primary, secondary, accent, neutral, light, text, background → #RRGGBB."},
+                "palette": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Extra named colours → #RRGGBB, used as {{brand.palette.<name>}}."},
+                "fonts": {"type": "object", "properties": {"heading": {"type": "string"}, "body": {"type": "string"}}, "additionalProperties": false, "description": "Font family lists as in CSS, e.g. \"Georgia, serif\"."},
+                "footer": {"type": "string", "maxLength": 500}, "website": {"type": "string", "maxLength": 500}, "tagline": {"type": "string", "maxLength": 500},
+                "logo_svg": {"type": "string", "description": "The logo as SVG markup."},
+                "logo_path": {"type": "string", "description": "An SVG file to use as the logo."}
+            }), &["id"])),
+        t("brand_delete", "Delete a brand profile", "Delete a saved brand profile. For a built-in id this removes the user's edits and restores the original.")
+            .destructive()
+            .with(schema(json!({"id": {"type": "string"}}), &["id"])),
+        t("report_insert", "Add designed pages", "Turn SVG designs (reports, infographics, timelines, outline maps, cover pages) into PDF pages: inserted into doc at page at (default: after the last page; undoable), or, without doc, saved to out and/or opened as a new document. One SVG unit is one point: design Letter pages at width=\"612\" height=\"792\" (landscape 792×612, 16:9 slides 960×540). Use {{brand.primary}}, {{brand.heading_font}}, {{brand.logo}} and the other placeholders brand_list shows with brand to apply a profile. Text uses fonts installed on this computer; images must be embedded as data: URLs (links to files or the web are not loaded). Check the result with render_preview.")
+            .with(schema(json!({
+                "pages": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 50, "description": "One complete <svg> document per page, in order."},
+                "brand": {"type": "string", "description": "Profile id whose values fill the {{brand.*}} placeholders."},
+                "title": {"type": "string", "maxLength": 200, "description": "Name for the new document or the bookmark of the inserted pages (default Report)."},
+                "doc": doc(), "at": {"type": "integer", "minimum": 1, "description": "With doc: the page number the first designed page becomes."},
+                "out": save_out.clone(), "open": open.clone()
+            }), &["pages"])),
         t("doc_list", "List open documents", "List the open documents with their ids, page counts and unsaved state.").ro().with(schema(json!({}), &[])),
         t("doc_info", "Inspect a document", "Metadata, page sizes and labels, bookmarks, annotations, form fields, links, layers and the Layers panel's tree (layer_order), page transitions and display times, the destination it opens at, attachments (a size counted from the bytes when the file is stored uncompressed, and a declared_size when the size the file declares is not that; and, for a PDF portfolio, the one it presents first), fonts, security, repair notes and the objects that could not be read.")
             .ro()

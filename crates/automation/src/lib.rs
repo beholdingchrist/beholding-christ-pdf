@@ -17,6 +17,7 @@
 mod a11y;
 mod batch;
 mod bates;
+mod branding;
 mod comments;
 mod content;
 mod conventions;

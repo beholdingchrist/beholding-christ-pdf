@@ -1,0 +1,18 @@
+[package]
+name = "pdfcraft-brand"
+description = "Beholding Christ PDF Studio: brand profiles (colours, fonts, logo) and SVG designs turned into PDF pages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+# SVG -> PDF for reports and infographics (MIT OR Apache-2.0); brings usvg 0.45, already in the tree.
+svg2pdf = "0.13"
+dirs = "7"
+
+[dev-dependencies]
+tempfile = "3.27"

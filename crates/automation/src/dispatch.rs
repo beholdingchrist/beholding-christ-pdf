@@ -64,6 +64,11 @@ impl Automation {
             "doc_bates_multi" => self.doc_bates_multi(&a)?,
             "doc_open" => self.doc_open(&a)?,
             "doc_batch" => self.doc_batch(&a)?,
+            "brand_list" => self.brand_list()?,
+            "brand_get" => self.brand_get(&a)?,
+            "brand_save" => self.brand_save(&a)?,
+            "brand_delete" => self.brand_delete(&a)?,
+            "report_insert" => self.report_insert(&a)?,
             "doc_list" => json!({ "documents": self.session.docs().iter().map(summary).collect::<Vec<_>>() }),
             "doc_info" => {
                 let id = self.doc(&a)?.id;
