@@ -7,7 +7,7 @@ use super::PdfCraftApp;
 
 /// The Project's address in Claude Desktop, once known (`claude://claude.ai/project/<id>`). The file
 /// `claude-project.txt` in the settings folder, holding the Project's id or its web address, replaces it.
-const PROJECT_LINK: Option<&str> = None;
+const PROJECT_LINK: Option<&str> = Some("claude://claude.ai/project/01a25c16-6e5b-7166-8635-586054c7e409");
 
 /// Where Claude Desktop lists every Project, used until the user's own Project is known.
 const PROJECTS_LINK: &str = "claude://claude.ai/projects";
