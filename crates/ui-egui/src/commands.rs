@@ -498,6 +498,8 @@ impl PdfCraftApp {
             "help.shortcuts" => self.open_shortcuts(ctx),
             "help.about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
             "help.check_updates" => self.check_for_updates(),
+            "claude.ask" => self.ask_claude(),
+            "claude.project" => self.open_claude_project(),
             _ => return None,
         }
         Some(true)

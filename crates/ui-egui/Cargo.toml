@@ -61,6 +61,7 @@ skrifa = "0.44"
 # (`dialogs`) sit on rfd's blocking panels and threads, so they are native too; the web saves through the
 # platform's BrowserFiles (`editing/save.rs`).
 craft = { workspace = true, features = ["update", "platform-clipboard-system", "dialogs"] }
+pdfcraft-brand = { workspace = true }
 # Control-channel tokens.
 getrandom = "0.4"
 # Create ▸ Clipboard (images; already in the tree through egui-winit).

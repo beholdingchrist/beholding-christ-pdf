@@ -780,6 +780,8 @@ pub struct PdfCraftApp {
     /// Web links the app asked the system to open, waiting for the pass that hands them to the
     /// runtime.
     pub(crate) pending_urls: Vec<String>,
+    /// The page area the floating view bar sits over, set by the document panel and drawn after the shell's pass.
+    pub(crate) page_bar: Option<egui::Rect>,
     /// A file the user opened, or a dialog or document that came up, since the app started: the
     /// browser's startup `?file=` download then opens in the background instead of in front
     /// (#171).

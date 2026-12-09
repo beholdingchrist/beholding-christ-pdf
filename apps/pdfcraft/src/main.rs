@@ -370,7 +370,10 @@ fn main() -> eframe::Result {
     let (title_bar, saved_lang) = {
         let settings = pdfcraft_ui_egui::settings::open();
         let saved = settings.get();
-        let title_bar = saved.layout.system_title_bar.map_or(Default::default(), |on| {
+        // Windows keeps the system title bar unless the user chose otherwise: an app-drawn bar covers the taskbar
+        // when the window is maximized.
+        let unset = if cfg!(target_os = "windows") { craft::window::policy::TitleBarPref::System } else { Default::default() };
+        let title_bar = saved.layout.system_title_bar.map_or(unset, |on| {
             if on { craft::window::policy::TitleBarPref::System } else { craft::window::policy::TitleBarPref::Integrated }
         });
         (title_bar, saved.behavior.language.clone())
@@ -700,7 +703,8 @@ fn app_creator<'a>(
             }
             set_taskbar_icon(window);
         }
-        app.set_startup_update_check(!is_nightly());
+        // No check at start: PdfCraft's releases are not this app's.
+        app.set_startup_update_check(false);
         app.printer_source = Some(pdfcraft_ui_egui::system_printers());
         app.two_sided_source = Some(pdfcraft_ui_egui::system_two_sided());
         app.os_key_store_ids = cfg!(any(target_os = "macos", target_os = "windows"));

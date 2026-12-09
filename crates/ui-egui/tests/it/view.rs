@@ -618,7 +618,7 @@ fn the_rail_zoom_field_sets_a_typed_zoom() {
     assert_eq!(h.get_by_role_and_label(Role::SpinButton, "Zoom").value().as_deref(), Some("200"));
 }
 
-/// A long document whose first twelve pages are numbered i, ii, …: the rail shows a label and a "page/count" position.
+/// A long document whose first twelve pages are numbered i, ii, …: the page bar shows a label and a "page/count" position.
 fn long_labelled_pdf(pages: usize) -> Vec<u8> {
     let kids: Vec<String> = (0..pages).map(|i| format!("{} 0 R", i + 3)).collect();
     let mut pdf = format!(
@@ -648,11 +648,11 @@ fn the_rail_page_box_and_position_fit_a_long_document() {
     h.run_steps(8);
     let page_box = h.get_by_role_and_label(Role::TextInput, "Current page");
     assert_eq!(page_box.value().as_deref(), Some("1488"));
-    // The box has the room of the zoom field under it, which holds "233" and its percent sign, so four digits fit.
-    let zoom = h.get_by_role_and_label(Role::SpinButton, "Zoom").rect();
-    assert!(page_box.rect().width() >= zoom.width() - 0.5, "page box {:?} narrower than zoom {zoom:?}", page_box.rect());
-    // The position under it ("1500/1500") stays inside the window rather than running past the rail.
+    // The page box, in the floating bar over the page area, has room for four digits and stays inside the window.
     let window = h.ctx.content_rect();
+    assert!(page_box.rect().width() >= 48.0, "page box {:?} too narrow for four digits", page_box.rect());
+    assert!(window.contains_rect(page_box.rect()), "{:?} outside {window:?}", page_box.rect());
+    // The position beside it ("1500/1500") stays inside the window rather than running past the bar.
     let position = h.get_by_label_contains("1500/").rect();
     assert!(window.contains_rect(position), "{position:?} outside {window:?}");
 }

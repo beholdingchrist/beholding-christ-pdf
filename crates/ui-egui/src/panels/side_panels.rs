@@ -554,7 +554,17 @@ fn document_view(app: &mut PdfCraftApp, ui: &mut Ui, rect: egui::Rect) {
         crate::all_tools_ui::show(app, ui);
     } else {
         crate::panes::page_area(app, ui);
+        if app.active.is_some() && !app.hidden_interface().window_ui {
+            // Drawn once the shell's pass is over: the dock runs its body more than once per pass.
+            app.page_bar = Some(rect);
+        }
     }
+}
+
+/// The panels the rail always lists, as Acrobat's does: Comments, Bookmarks, Pages, Attachments and Signatures. Form
+/// fields, Layers and Tags show only while open (their commands open them).
+fn always_listed(panel: PanelId) -> bool {
+    matches!(panel, PanelId::Comments | PanelId::Bookmarks | PanelId::Pages | PanelId::Attachments | PanelId::Signatures)
 }
 
 /// A visible panel in the navigation rail anchors the fixed view controls. If all panels have
@@ -570,7 +580,7 @@ pub(crate) fn rail_anchor(app: &PdfCraftApp) -> Option<PanelId> {
             && match panel {
                 PanelId::Accessibility => checked || open == Some(*panel),
                 PanelId::Search | PanelId::Compare => open == Some(*panel),
-                _ => true,
+                _ => always_listed(*panel),
             }
     })
 }
@@ -601,7 +611,7 @@ pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
     let listed = |panel: &PanelId| match panel {
         PanelId::Accessibility => checked || open == Some(*panel),
         PanelId::Search | PanelId::Compare => open == Some(*panel),
-        _ => true,
+        _ => always_listed(*panel) || open == Some(*panel),
     };
     let inset = app.notice_inset;
     // The specs leave the app while its panels borrow it, and come back with their revision.

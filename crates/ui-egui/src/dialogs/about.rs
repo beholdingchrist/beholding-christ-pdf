@@ -20,7 +20,7 @@ fn info() -> AboutInfo {
     .mark(AboutImage::svg("Beholding Christ", MARK))
     .part_of(AboutImage::svg("Beholding Christ", MARK).dark(MARK_DARK))
     .built_with("Rendering: hayro (bootstrap) · UI: egui · Icons: Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)");
-    info.links(pdfcraft_engine::links::LINKS.iter().enumerate().map(|(i, l)| {
+    info.links(pdfcraft_engine::links::LINKS.iter().map(|l| {
         let label = tl!(l.label);
         AboutLink::new(label.to_string(), l.url).icon(IconId::new(l.icon))
     }))

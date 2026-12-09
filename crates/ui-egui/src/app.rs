@@ -24,6 +24,7 @@ use craft::ui::runtime::env::{RootEnv, Scale, WheelSpeed};
 #[cfg(not(target_arch = "wasm32"))]
 use craft::ui::shell::embed;
 
+mod claude;
 mod clipboard;
 mod commands;
 mod control;
@@ -529,6 +530,7 @@ impl PdfCraftApp {
             #[cfg(not(target_arch = "wasm32"))]
             document_fonts: None,
             pending_urls: Vec::new(),
+            page_bar: None,
             startup_superseded: false,
             startup_files: Vec::new(),
             community_card_closed: false,
@@ -930,7 +932,11 @@ impl PdfCraftApp {
         // PLAN: assumed chrome::shell(&mut PdfCraftApp, &mut egui::Ui), the AppShell pass: menu bar, tab strip, mode bar, window edges and captions (pdf-chrome-w10).
         // The shell's body is the dock, whose document panel draws the page area or what takes its place
         // (`side_panels::document_view`).
+        self.page_bar = None;
         chrome::shell(self, ui);
+        if let Some(page_rect) = self.page_bar.take() {
+            chrome::view_rail::floating(self, ui, page_rect);
+        }
         // The keys the app reads itself, once the shell's pass has fired the commands and the tool host has taken
         // its tools' keys; leaving full screen is followed in this same pass.
         self.shortcuts(&ctx);
